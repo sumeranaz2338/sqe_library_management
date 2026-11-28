@@ -24,3 +24,11 @@ hs_err_pid*
 replay_pid*
 
 target/
+
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage

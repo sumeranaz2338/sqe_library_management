@@ -1,0 +1,119 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LibraryHub - Book Catalog</title>
+<style>
+body { font-family: Arial, sans-serif; max-width: 900px; margin: 40px auto; padding: 20px; background: #f4f6f8; }
+h1 { color: #243b53; }
+form, .catalog { background: white; padding: 20px; margin-bottom: 20px; border-radius: 8px; }
+input, button { padding: 10px; margin: 5px; }
+input { width: 90%; }
+button { cursor: pointer; background: #1769aa; color: white; border: none; border-radius: 4px; }
+table { width: 100%; border-collapse: collapse; background: white; }
+th, td { padding: 12px; border: 1px solid #ddd; text-align: left; }
+#message { margin: 10px 0; font-weight: bold; }
+</style>
+</head>
+<body>
+<h1>LibraryHub Book Catalog</h1>
+<form id="add-book-form">
+<h2>Add a New Book</h2>
+<input id="title" placeholder="Book title">
+<input id="isbn" placeholder="ISBN" required>
+<input id="author" placeholder="Author" required>
+<input id="copies" type="number" min="0" placeholder="Number of copies" required>
+<button id="add-book-button" type="submit">Add Book</button>
+</form>
+<div id="message" role="status" aria-live="polite"></div>
+<section class="catalog">
+<h2>Available Books</h2>
+<table>
+<thead><tr><th>Title</th><th>ISBN</th><th>Author</th><th>Available Copies</th><th>Action</th></tr></thead>
+<tbody id="book-list"></tbody>
+</table>
+</section>
+<script>
+const API = "http://127.0.0.1:5000";
+const MEMBER_ID = "101-" + Date.now() + "-" + Math.random().toString(16).slice(2);
+const message = document.getElementById("message");
+
+function showMessage(text, isError = false) {
+    message.textContent = text;
+    message.style.color = isError ? "red" : "green";
+}
+
+async function loadBooks() {
+    const response = await fetch(`${API}/books`);
+    const data = await response.json();
+    const list = document.getElementById("book-list");
+    list.innerHTML = "";
+    data.forEach(book => {
+        const row = document.createElement("tr");
+        [book.title, book.isbn, book.author, book.available_copies].forEach(value => {
+            const cell = document.createElement("td");
+            cell.textContent = value;
+            row.appendChild(cell);
+        });
+        const actionCell = document.createElement("td");
+        const button = document.createElement("button");
+        button.textContent = "Borrow";
+        button.setAttribute("data-isbn", book.isbn);
+        button.addEventListener("click", () => borrowBook(book.isbn));
+        actionCell.appendChild(button);
+        row.appendChild(actionCell);
+        list.appendChild(row);
+    });
+}
+
+document.getElementById("add-book-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const book = {
+        title: document.getElementById("title").value.trim(),
+        isbn: document.getElementById("isbn").value.trim(),
+        author: document.getElementById("author").value.trim(),
+        copies: Number(document.getElementById("copies").value)
+    };
+    if (!book.title || !book.isbn || !book.author || !Number.isInteger(book.copies) || book.copies < 0) {
+        showMessage("Please enter valid book details.", true);
+        return;
+    }
+    try {
+        const response = await fetch(`${API}/books`, {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify(book)
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error);
+        showMessage("Book added successfully.");
+        event.target.reset();
+        await loadBooks();
+    } catch (error) {
+        showMessage(error.message, true);
+    }
+});
+
+async function borrowBook(isbn) {
+    try {
+        const response = await fetch(`${API}/members/${MEMBER_ID}/borrow`, {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({isbn})
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error);
+        showMessage("Book borrowed successfully.");
+        await loadBooks();
+    } catch (error) {
+        showMessage(error.message, true);
+        await loadBooks();
+    }
+}
+loadBooks();
+</script>
+</body>
+</html>
+
+
